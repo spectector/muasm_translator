@@ -84,6 +84,16 @@ emit_(direc(init, N), Xs, Dic, (Name, Ign), IgnNames, InitMem, (H0, H1, H2), mem
     ( Ign = true -> H = H1, M1 = M0 % TODO: wrong!
     ; fill_mem([N], InitMem, H1, H, M1, M0)
     ).
+% If labels are written to memory. Happens for example for a jump table
+% Set_mem is used because  load(ax,8+jump_table). Notice the idx into the table is 8. Next would be 16. If we use
+% fill_mem without specifying where to start, there would be a mismatch. So we just fill the whole memory for 8 bytes
+% Since this is generated from quads directive this should generally be fine
+emit_(direc(init, label(Id)), Xs, Dic, (Name, Ign), IgnNames, InitMem, (H0, H1, H2), memlocs(M0,A), MemLocs) :=
+    ~emit(Xs, Dic, (Name, Ign), IgnNames, InitMem, (H0 ,H, H2), memlocs(M1,A), MemLocs) :- !,
+    ( Ign = true -> H = H1, M1 = M0 % TODO: wrong!
+    ; set_mem(8, Id, InitMem, H1, H, M1, M0)%, fill_mem([Id], InitMem, H1, H, M1, M0)
+    ).
+
 emit_(direc(cons, Values), Xs, Dic, (Name, Ign), IgnNames, InitMem, (H0, H1, H2), memlocs(M0, A), MemLocs) :=
     ~emit(Xs, Dic, (Name, Ign), IgnNames, InitMem, (H0, H, H2), memlocs(M1, A), MemLocs) :- !,
     ( Ign = true -> H = H1, M1 = M0 % TODO: wrong!
@@ -106,6 +116,9 @@ tr_insns([X|Xs]) := [~tr_ins(X)| ~tr_insns(Xs)].
 
 % Translate one instruction (or label)
 tr_ins(symbol(N)) := symbol(N).
+% For a label in memory
+tr_ins(direc(init, label(Label0))) := R :- !, R = [lookup_label(Label0, Label), direc(init, label(Label))],
+    assertz_fact(label(Label0)).
 tr_ins(direc(A, N)) := direc(A, N).
 tr_ins(symbol_direc(A, N)) := symbol_direc(A, N).
 tr_ins(label_ins(Label0,Ins_x86)) := R :- !, R = ~append(~tr_ins(label(Label0)), ~tr_ins(Ins_x86)).
@@ -244,11 +257,11 @@ tr_ins_(pop, [A]) := R :- !,
     tr_in([A],[A1],R,R0),
     R0 = [load(A1, sp/\ (~spmask)), (sp<-sp+8)].
 % Return from call
-tr_ins_(ret, [void]) := R :- !, R = [~tr_ins_(pop, [tmp]), jmp(tmp)].
-tr_ins_(ret, [0]) := R :- !, R = [~tr_ins_(pop, [tmp]), jmp(tmp)].
-tr_ins_(ret, []) := R :- !, R = [~tr_ins_(pop, [tmp]), jmp(tmp)].
+tr_ins_(ret, [void]) := R :- !, R = [retstart, ~tr_ins_(pop, [tmp]), jmp(tmp)].
+tr_ins_(ret, [0]) := R :- !, R = [retstart, ~tr_ins_(pop, [tmp]), jmp(tmp)].
+tr_ins_(ret, []) := R :- !, R = [retstart, ~tr_ins_(pop, [tmp]), jmp(tmp)].
 % Do a call % TODO: Support if a register is given, by jumping to the number that it points to
-tr_ins_(call, [A]) := R :- !, R = [~tr_ins_(push, [pc+2]), ~tr_ins_(jmp, [A])].
+tr_ins_(call, [A]) := R :- !, R = [callstart, ~tr_ins_(push, [pc+2]), ~tr_ins_(jmp, [A])].
 % Restore stack pointer from BP and pop BP
 tr_ins_(leave, []) := R :- !, R = [(sp <- bp), ~tr_ins_(pop, [bp])].
 % 
@@ -258,6 +271,8 @@ tr_ins_(skip, [_]) := skip :- !. % TODO: for "npad N"; why?
 tr_ins_(skip, []) := skip :- !.
 % Speculative barrier
 tr_ins_(spbarr, []) := spbarr :- !.
+% Endbranch instruction
+tr_ins_(endbr, []) := endbr :- !.
 % Stop
 tr_ins_(stop_ins, []) := stop_ins :- !.
 % Jump (to a register or label)

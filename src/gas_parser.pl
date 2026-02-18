@@ -196,7 +196,8 @@ process_directive('.string', direc(cons, String)) -->
     process_directive('.asciz', direc(cons, String)).
 process_directive('.ascii', direc(cons, String)) -->
     blanks, string(String), ignore_rest.
-
+process_directive('.quad', direc(init, label(Name))) --> blanks, idcodes(Cs), { atom_codes(Name, Cs) }, ignore_rest, !.
+% Its not a label. its an identifier to a label similar to instruction
 % TODO: how to process?
 process_directive('.bss', '#') --> ignore_rest.
 process_directive('.data', '#') --> ignore_rest.
@@ -223,7 +224,7 @@ skip_directive('.cfi_endproc').
 skip_directive('.cfi_def_cfa').
 skip_directive('.cfi_def_cfa_offset').
 skip_directive('.cfi_def_cfa_register').
-skip_directive('.quad').
+%skip_directive('.quad').
 skip_directive('.local').
 skip_directive('.uleb128'). % TODO: Generate number unsigned
 skip_directive('.sleb128'). % TODO: Generate signed number

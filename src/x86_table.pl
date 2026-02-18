@@ -25,6 +25,9 @@
 ins(lfence, o, 0, spbarr).
 ins(mfence, o, 0, spbarr). % TODO: Different memory fence ?
 ins(sfence, o, 0, spbarr). % TODO: Different store fence  ?
+% Intel CET endbr32 and endbr64 instructions
+ins(endbr32, o, 0, endbr).
+ins(endbr64, o, 0, endbr).
 ins(leave, o, 0, leave).
 ins(clflush, o, 0, clflush).
 % ins(bt, o, 2, skip). % TODO: Set the carry flag to the select bit (2 operands)
